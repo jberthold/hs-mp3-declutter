@@ -1,0 +1,56 @@
+name:                mp3-inventory
+version:             0.1.0.0
+synopsis:            MP3 file inventory and duplicate detection tool
+license:             BSD-3-Clause
+author:              ""
+maintainer:          ""
+
+extra-source-files:
+- test-files/*.mp3
+
+dependencies:
+- base >= 4.7 && < 5
+- bytestring
+- text
+- binary
+- directory
+- filepath
+- containers
+- optparse-applicative
+- time
+
+ghc-options:
+- -Wall
+- -Wcompat
+- -Widentities
+- -Wincomplete-record-updates
+- -Wincomplete-uni-patterns
+- -Wpartial-fields
+- -Wredundant-constraints
+
+library:
+  source-dirs: src
+
+executables:
+  mp3-inventory:
+    main:                Main.hs
+    source-dirs:         app
+    ghc-options:
+    - -threaded
+    - -rtsopts
+    - -with-rtsopts=-N
+    dependencies:
+    - mp3-inventory
+
+tests:
+  mp3-inventory-test:
+    main:                Spec.hs
+    source-dirs:         test
+    ghc-options:
+    - -threaded
+    - -rtsopts
+    - -with-rtsopts=-N
+    dependencies:
+    - mp3-inventory
+    - hspec
+    - hspec-discover
