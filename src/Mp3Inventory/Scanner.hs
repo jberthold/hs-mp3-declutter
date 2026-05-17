@@ -3,6 +3,7 @@ module Mp3Inventory.Scanner
   ( scanDirectory
   , readMusicFile
   , supportedExtensions
+  , formatForExtension
   ) where
 
 import Control.Exception (try, SomeException)
@@ -17,14 +18,24 @@ import System.FilePath ((</>), takeExtension)
 import Mp3Inventory.Types
 import Mp3Inventory.ID3v1
 import Mp3Inventory.ID3v2
+import Mp3Inventory.OggVorbis
+import Mp3Inventory.WmaAsf
 
 -- | File extensions we support scanning
 supportedExtensions :: [String]
-supportedExtensions = [".mp3"]
+supportedExtensions = [".mp3", ".ogg", ".wma"]
+
+-- | Determine the audio format from file extension
+formatForExtension :: FilePath -> Maybe AudioFormat
+formatForExtension fp = case map toLower (takeExtension fp) of
+  ".mp3" -> Just FormatMP3
+  ".ogg" -> Just FormatOGG
+  ".wma" -> Just FormatWMA
+  _      -> Nothing
 
 -- | Check if a file has a supported extension
 isSupportedFile :: FilePath -> Bool
-isSupportedFile fp = map toLower (takeExtension fp) `elem` supportedExtensions
+isSupportedFile fp = formatForExtension fp /= Nothing
 
 -- | Recursively scan a directory for music files
 scanDirectory :: FilePath -> IO ScanResult
@@ -65,28 +76,37 @@ scanDirectory rootDir = do
               else pure ([], [])
           else pure ([], [])
 
--- | Read a single music file, parsing its ID3 tags
+-- | Read a single music file, parsing its tags based on format
 readMusicFile :: FilePath -> IO MusicFile
 readMusicFile path = do
   size <- getFileSize path
   modTime <- getModificationTime path
+  fileData <- BS.readFile path
 
-  -- Read ID3v2 from the beginning (up to 1MB should be more than enough)
-  let headerReadSize = min (fromIntegral size) (1024 * 1024)
-  headerBytes <- BS.readFile path >>= \full -> pure (BS.take headerReadSize full)
-  let v2tag = parseID3v2 headerBytes
+  let fmt = case formatForExtension path of
+              Just f  -> f
+              Nothing -> FormatMP3  -- shouldn't happen if isSupportedFile is used
 
-  -- Read ID3v1 from the last 128 bytes
-  v1tag <- if size >= fromIntegral id3v1TagSize
-    then do
-      full <- BS.readFile path
-      let tail128 = BS.drop (BS.length full - id3v1TagSize) full
-      pure (parseID3v1 tail128)
-    else pure Nothing
+  tags <- case fmt of
+    FormatMP3 -> readMP3Tags fileData size
+    FormatOGG -> pure $ OggTags (parseOggVorbis fileData)
+    FormatWMA -> pure $ WmaTags (parseWmaAsf fileData)
 
   pure MusicFile
     { mfPath     = path
     , mfSize     = size
     , mfModified = modTime
-    , mfTags     = ID3Tag { tagV1 = v1tag, tagV2 = v2tag }
+    , mfFormat   = fmt
+    , mfTags     = tags
     }
+
+-- | Read ID3v1 and ID3v2 tags from MP3 file data
+readMP3Tags :: BS.ByteString -> Integer -> IO AudioTags
+readMP3Tags fileData size = do
+  let headerReadSize = min (fromIntegral size) (1024 * 1024)
+      headerBytes = BS.take headerReadSize fileData
+      v2tag = parseID3v2 headerBytes
+      v1tag = if size >= fromIntegral id3v1TagSize
+              then parseID3v1 (BS.drop (BS.length fileData - id3v1TagSize) fileData)
+              else Nothing
+  pure $ MP3Tags { mp3V1 = v1tag, mp3V2 = v2tag }

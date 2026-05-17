@@ -1,10 +1,13 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Mp3Inventory.Types
   ( MusicFile(..)
-  , ID3Tag(..)
+  , AudioTags(..)
   , ID3v1Tag(..)
   , ID3v2Tag(..)
   , ID3v2Version(..)
+  , VorbisComment(..)
+  , AsfTags(..)
+  , AudioFormat(..)
   , ScanResult(..)
   , emptyID3v1Tag
   , emptyID3v2Tag
@@ -37,16 +40,48 @@ data ID3v2Tag = ID3v2Tag
   , v2Comment :: !(Maybe Text)
   } deriving (Show, Eq)
 
-data ID3Tag = ID3Tag
-  { tagV1 :: !(Maybe ID3v1Tag)
-  , tagV2 :: !(Maybe ID3v2Tag)
+data VorbisComment = VorbisComment
+  { vcTitle   :: !(Maybe Text)
+  , vcArtist  :: !(Maybe Text)
+  , vcAlbum   :: !(Maybe Text)
+  , vcYear    :: !(Maybe Text)
+  , vcTrack   :: !(Maybe Text)
+  , vcGenre   :: !(Maybe Text)
+  , vcComment :: !(Maybe Text)
   } deriving (Show, Eq)
+
+data AsfTags = AsfTags
+  { asfTitle   :: !(Maybe Text)
+  , asfArtist  :: !(Maybe Text)
+  , asfAlbum   :: !(Maybe Text)
+  , asfYear    :: !(Maybe Text)
+  , asfTrack   :: !(Maybe Text)
+  , asfGenre   :: !(Maybe Text)
+  , asfComment :: !(Maybe Text)
+  } deriving (Show, Eq)
+
+data AudioFormat = FormatMP3 | FormatOGG | FormatWMA
+  deriving (Show, Eq, Ord)
+
+data AudioTags
+  = MP3Tags
+    { mp3V1 :: !(Maybe ID3v1Tag)
+    , mp3V2 :: !(Maybe ID3v2Tag)
+    }
+  | OggTags
+    { oggVorbis :: !(Maybe VorbisComment)
+    }
+  | WmaTags
+    { wmaAsf :: !(Maybe AsfTags)
+    }
+  deriving (Show, Eq)
 
 data MusicFile = MusicFile
   { mfPath     :: !FilePath
   , mfSize     :: !Integer
   , mfModified :: !UTCTime
-  , mfTags     :: !ID3Tag
+  , mfFormat   :: !AudioFormat
+  , mfTags     :: !AudioTags
   } deriving (Show, Eq)
 
 data ScanResult = ScanResult

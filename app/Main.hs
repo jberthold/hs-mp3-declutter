@@ -3,6 +3,7 @@ module Main where
 
 import Options.Applicative
 import Data.Maybe (fromMaybe)
+import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
 import System.IO (hSetEncoding, stdout, stderr, utf8)
 
@@ -54,13 +55,7 @@ runScan dir verbose = do
 printMusicFile :: Bool -> MusicFile -> IO ()
 printMusicFile verbose mf = do
   putStrLn $ mfPath mf
-  let v2 = tagV2 (mfTags mf)
-      v1 = tagV1 (mfTags mf)
-      -- Prefer ID3v2 data, fall back to v1
-      title  = maybe (maybe "" v1Title v1) id (v2 >>= v2Title)
-      artist = maybe (maybe "" v1Artist v1) id (v2 >>= v2Artist)
-      album  = maybe (maybe "" v1Album v1) id (v2 >>= v2Album)
-      year   = maybe (maybe "" v1Year v1) id (v2 >>= v2Year)
+  let (title, artist, album, year, track, genre, formatInfo) = extractFields mf
 
   TIO.putStrLn $ "  Artist: " <> artist
   TIO.putStrLn $ "  Title:  " <> title
@@ -69,14 +64,44 @@ printMusicFile verbose mf = do
 
   if verbose
     then do
-      let track = maybe Nothing v2Track (tagV2 (mfTags mf))
-          genre = maybe Nothing v2Genre (tagV2 (mfTags mf))
-      TIO.putStrLn $ "  Track:  " <> fromMaybe "-" track
-      TIO.putStrLn $ "  Genre:  " <> fromMaybe "-" genre
+      TIO.putStrLn $ "  Track:  " <> track
+      TIO.putStrLn $ "  Genre:  " <> genre
       putStrLn $ "  Size:   " ++ show (mfSize mf) ++ " bytes"
-      putStrLn $ "  ID3v1:  " ++ if tagV1 (mfTags mf) /= Nothing then "yes" else "no"
-      putStrLn $ "  ID3v2:  " ++ case v2 of
-        Nothing -> "no"
-        Just t  -> show (v2Version t)
+      putStrLn $ "  Format: " ++ formatInfo
     else pure ()
   putStrLn ""
+
+-- | Extract common fields from any audio format
+extractFields :: MusicFile -> (T.Text, T.Text, T.Text, T.Text, T.Text, T.Text, String)
+extractFields mf = case mfTags mf of
+  MP3Tags v1 v2 ->
+    let get2 f = v2 >>= f
+        get1 f = v1 >>= (Just . f)
+        pick f2 f1 = fromMaybe (fromMaybe "" (get1 f1)) (get2 f2)
+        pickM f2 = fromMaybe "-" (get2 f2)
+        fmtInfo = "MP3"
+                ++ (case v1 of Nothing -> ""; Just _ -> " [ID3v1]")
+                ++ (case v2 of Nothing -> ""
+                               Just t  -> " [" ++ show (v2Version t) ++ "]")
+    in ( pick v2Title v1Title
+       , pick v2Artist v1Artist
+       , pick v2Album v1Album
+       , pick v2Year v1Year
+       , pickM v2Track
+       , pickM v2Genre
+       , fmtInfo
+       )
+  OggTags mvc ->
+    let get f = fromMaybe "" (mvc >>= f)
+        getM f = fromMaybe "-" (mvc >>= f)
+    in ( get vcTitle, get vcArtist, get vcAlbum, get vcYear
+       , getM vcTrack, getM vcGenre
+       , "OGG Vorbis" ++ if mvc /= Nothing then " [Vorbis Comment]" else ""
+       )
+  WmaTags masf ->
+    let get f = fromMaybe "" (masf >>= f)
+        getM f = fromMaybe "-" (masf >>= f)
+    in ( get asfTitle, get asfArtist, get asfAlbum, get asfYear
+       , getM asfTrack, getM asfGenre
+       , "WMA" ++ if masf /= Nothing then " [ASF]" else ""
+       )

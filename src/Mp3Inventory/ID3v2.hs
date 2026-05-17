@@ -6,7 +6,7 @@ module Mp3Inventory.ID3v2
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
 import Data.Binary.Get
-import Data.Bits ((.&.), shiftL, testBit)
+import Data.Bits (shiftL, testBit)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Word (Word8, Word32)

@@ -10,9 +10,10 @@ spec = describe "Scanner" $ do
 
   describe "scanDirectory" $ do
 
-    it "finds all MP3 files in test-files directory" $ do
+    it "finds all music files in test-files directory" $ do
       result <- scanDirectory "test-files"
-      srScanned result `shouldSatisfy` (>= 19)  -- we know there are ~19 MP3s
+      -- 19 MP3s + 4 OGGs + 16 WMAs = 39 files
+      srScanned result `shouldSatisfy` (>= 39)
       srErrors result `shouldBe` []
 
     it "returns empty for non-existent directory" $ do
@@ -20,18 +21,22 @@ spec = describe "Scanner" $ do
       srScanned result `shouldBe` 0
       length (srErrors result) `shouldSatisfy` (> 0)
 
-    it "only picks up .mp3 files, not .wma or .ogg" $ do
+    it "picks up .mp3, .ogg, and .wma files" $ do
       result <- scanDirectory "test-files"
-      -- test-files also contains .wma and .ogg files which should be skipped
-      let paths = map mfPath (srFiles result)
-      all (\p -> ".mp3" `elem` [drop (length p - 4) p]) paths `shouldBe` True
+      let formats = map mfFormat (srFiles result)
+      formats `shouldSatisfy` elem FormatMP3
+      formats `shouldSatisfy` elem FormatOGG
+      formats `shouldSatisfy` elem FormatWMA
 
   describe "readMusicFile" $ do
 
     it "reads a music file and extracts both ID3v1 and ID3v2 tags" $ do
       mf <- readMusicFile "test-files/Christof Sänger - Over The Rainbow.mp3"
-      tagV1 (mfTags mf) `shouldSatisfy` (/= Nothing)
-      tagV2 (mfTags mf) `shouldSatisfy` (/= Nothing)
+      case mfTags mf of
+        MP3Tags v1 v2 -> do
+          v1 `shouldSatisfy` (/= Nothing)
+          v2 `shouldSatisfy` (/= Nothing)
+        _ -> expectationFailure "Expected MP3Tags"
 
     it "file size is positive" $ do
       mf <- readMusicFile "test-files/Jim Hall - stella by starlight.mp3"
@@ -41,3 +46,9 @@ spec = describe "Scanner" $ do
 
     it "includes .mp3" $
       supportedExtensions `shouldSatisfy` elem ".mp3"
+
+    it "includes .ogg" $
+      supportedExtensions `shouldSatisfy` elem ".ogg"
+
+    it "includes .wma" $
+      supportedExtensions `shouldSatisfy` elem ".wma"
