@@ -22,12 +22,12 @@ spec = describe "ID3v2 Parser" $ do
       case parseID3v2 bs of
         Nothing -> expectationFailure "Expected ID3v2 tag"
         Just t  -> do
-          v2Version t `shouldBe` ID3v2_3
-          v2Title t `shouldBe` Just "Over The Rainbow"
-          v2Album t `shouldBe` Just "Reflections on Art Tatum"
-          v2Year t `shouldBe` Just "2006"
-          v2Track t `shouldBe` Just "3"
-          v2Genre t `shouldBe` Just "(8)Jazz"
+          tagSource t `shouldBe` TagID3v2_3
+          tagTitle t `shouldBe` Just "Over The Rainbow"
+          tagAlbum t `shouldBe` Just "Reflections on Art Tatum"
+          tagYear t `shouldBe` Just "2006"
+          tagTrack t `shouldBe` Just "3"
+          tagGenre t `shouldBe` Just "(8)Jazz"
 
     it "parses artist with UTF-16 encoding" $ do
       -- Christof Sänger has a UTF-16 encoded artist name (ä)
@@ -35,29 +35,29 @@ spec = describe "ID3v2 Parser" $ do
       case parseID3v2 bs of
         Nothing -> expectationFailure "Expected ID3v2 tag"
         Just t  -> do
-          v2Artist t `shouldBe` Just "Christof S\228nger"
+          tagArtist t `shouldBe` Just "Christof S\228nger"
 
     it "parses Stan Getz file" $ do
       bs <- BS.readFile "test-files/Stan Getz & Chet Baker - Stella By Starlight.mp3"
       case parseID3v2 bs of
         Nothing -> expectationFailure "Expected ID3v2 tag"
         Just t  -> do
-          v2Version t `shouldBe` ID3v2_3
+          tagSource t `shouldBe` TagID3v2_3
 
     it "parses Chet Baker file" $ do
       bs <- BS.readFile "test-files/chet baker - my funny valentine (short).mp3"
       case parseID3v2 bs of
         Nothing -> expectationFailure "Expected ID3v2 tag"
         Just t  -> do
-          v2Version t `shouldBe` ID3v2_3
+          tagSource t `shouldBe` TagID3v2_3
 
     it "parses St Germain file" $ do
       bs <- BS.readFile "test-files/St Germain-La Goutte d'Or.mp3"
       case parseID3v2 bs of
         Nothing -> expectationFailure "Expected ID3v2 tag"
         Just t  -> do
-          v2Version t `shouldBe` ID3v2_3
-          v2Title t `shouldBe` Just "La Goutte d'Or"
+          tagSource t `shouldBe` TagID3v2_3
+          tagTitle t `shouldBe` Just "La Goutte d'Or"
 
     it "parses all test MP3 files without crashing" $ do
       let testFiles =

@@ -22,34 +22,34 @@ spec = describe "OGG Vorbis Parser" $ do
       case parseOggVorbis bs of
         Nothing -> expectationFailure "Expected Vorbis Comment"
         Just vc -> do
-          vcArtist vc `shouldBe` Just "Chick Corea"
-          vcTitle vc `shouldBe` Just "Anna"
-          vcAlbum vc `shouldBe` Just "Expressions"
-          vcTrack vc `shouldBe` Just "13"
-          vcYear vc `shouldBe` Just "1994"
-          vcGenre vc `shouldBe` Just "play"
+          tagArtist vc `shouldBe` Just "Chick Corea"
+          tagTitle vc `shouldBe` Just "Anna"
+          tagAlbum vc `shouldBe` Just "Expressions"
+          tagTrack vc `shouldBe` Just "13"
+          tagYear vc `shouldBe` Just "1994"
+          tagGenre vc `shouldBe` Just "play"
 
     it "parses Chick Corea - Oblivion" $ do
       bs <- BS.readFile "test-files/Chick Corea - Oblivion.ogg"
       case parseOggVorbis bs of
         Nothing -> expectationFailure "Expected Vorbis Comment"
         Just vc -> do
-          vcArtist vc `shouldSatisfy` (/= Nothing)
-          vcTitle vc `shouldSatisfy` (/= Nothing)
+          tagArtist vc `shouldSatisfy` (/= Nothing)
+          tagTitle vc `shouldSatisfy` (/= Nothing)
 
     it "parses Chick Corea - Stella by Starlight" $ do
       bs <- BS.readFile "test-files/Chick Corea - Stella by Starlight.ogg"
       case parseOggVorbis bs of
         Nothing -> expectationFailure "Expected Vorbis Comment"
         Just vc -> do
-          vcArtist vc `shouldSatisfy` (/= Nothing)
+          tagArtist vc `shouldSatisfy` (/= Nothing)
 
     it "parses Manu Chao - Por el suelo" $ do
       bs <- BS.readFile "test-files/Manu Chao - Por el suelo.ogg"
       case parseOggVorbis bs of
         Nothing -> expectationFailure "Expected Vorbis Comment"
         Just vc -> do
-          vcArtist vc `shouldSatisfy` (/= Nothing)
+          tagArtist vc `shouldSatisfy` (/= Nothing)
 
     it "parses all test OGG files without crashing" $ do
       let testFiles =

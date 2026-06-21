@@ -32,11 +32,10 @@ spec = describe "Scanner" $ do
 
     it "reads a music file and extracts both ID3v1 and ID3v2 tags" $ do
       mf <- readMusicFile "test-files/Christof Sänger - Over The Rainbow.mp3"
-      case mfTags mf of
-        MP3Tags v1 v2 -> do
-          v1 `shouldSatisfy` (/= Nothing)
-          v2 `shouldSatisfy` (/= Nothing)
-        _ -> expectationFailure "Expected MP3Tags"
+      let tags = mfTags mf
+          sources = map tagSource tags
+      sources `shouldSatisfy` elem TagID3v2_3
+      sources `shouldSatisfy` elem TagID3v1
 
     it "file size is positive" $ do
       mf <- readMusicFile "test-files/Jim Hall - stella by starlight.mp3"

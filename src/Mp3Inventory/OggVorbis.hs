@@ -13,11 +13,11 @@ import Mp3Inventory.Types
 
 -- | Parse Vorbis Comments from an OGG Vorbis file.
 -- Searches through Ogg pages for the Vorbis Comment header (type 0x03).
-parseOggVorbis :: BS.ByteString -> Maybe VorbisComment
+parseOggVorbis :: BS.ByteString -> Maybe AudioTag
 parseOggVorbis bs = findVorbisComment bs 0
 
 -- | Scan through Ogg pages to find the Vorbis Comment header
-findVorbisComment :: BS.ByteString -> Int -> Maybe VorbisComment
+findVorbisComment :: BS.ByteString -> Int -> Maybe AudioTag
 findVorbisComment bs offset
   | offset + 27 > BS.length bs = Nothing
   | BS.take 4 (BS.drop offset bs) /= "OggS" = Nothing
@@ -39,13 +39,13 @@ findVorbisComment bs offset
 -- | Parse the Vorbis Comment block (after the "\x03vorbis" header).
 -- Layout: vendor_length(LE32) + vendor_string + comment_count(LE32) + comments...
 -- Each comment: length(LE32) + "KEY=value" (UTF-8)
-parseVorbisCommentBlock :: BS.ByteString -> Maybe VorbisComment
+parseVorbisCommentBlock :: BS.ByteString -> Maybe AudioTag
 parseVorbisCommentBlock bs =
   case runGetOrFail getVorbisComments (BL.fromStrict bs) of
     Left _          -> Nothing
     Right (_, _, c) -> Just c
 
-getVorbisComments :: Get VorbisComment
+getVorbisComments :: Get AudioTag
 getVorbisComments = do
   -- Vendor string
   vendorLen <- getWord32le
@@ -59,14 +59,15 @@ getVorbisComments = do
         ((_, v):_) -> Just v
         []         -> Nothing
 
-  pure VorbisComment
-    { vcTitle   = lookup' "title"
-    , vcArtist  = lookup' "artist"
-    , vcAlbum   = lookup' "album"
-    , vcYear    = lookup' "year" `orElse` (T.take 4 <$> lookup' "date")
-    , vcTrack   = lookup' "tracknumber" `orElse` lookup' "track"
-    , vcGenre   = lookup' "genre"
-    , vcComment = lookup' "comment" `orElse` lookup' "description"
+  pure AudioTag
+    { tagSource  = TagVorbisComment
+    , tagTitle   = lookup' "title"
+    , tagArtist  = lookup' "artist"
+    , tagAlbum   = lookup' "album"
+    , tagYear    = lookup' "year" `orElse` (T.take 4 <$> lookup' "date")
+    , tagTrack   = lookup' "tracknumber" `orElse` lookup' "track"
+    , tagGenre   = lookup' "genre"
+    , tagComment = lookup' "comment" `orElse` lookup' "description"
     }
 
 orElse :: Maybe a -> Maybe a -> Maybe a

@@ -22,32 +22,32 @@ spec = describe "WMA/ASF Parser" $ do
       case parseWmaAsf bs of
         Nothing -> expectationFailure "Expected ASF tags"
         Just asf -> do
-          asfTitle asf `shouldBe` Just "Ces Petits Riens"
-          asfArtist asf `shouldBe` Just "Elina Duni"
-          asfAlbum asf `shouldBe` Just "Baresha"
-          asfTrack asf `shouldBe` Just "4"
+          tagTitle asf `shouldBe` Just "Ces Petits Riens"
+          tagArtist asf `shouldBe` Just "Elina Duni"
+          tagAlbum asf `shouldBe` Just "Baresha"
+          tagTrack asf `shouldBe` Just "4"
 
     it "parses George Benson - On Broadway" $ do
       bs <- BS.readFile "test-files/George Benson - On Broadway.wma"
       case parseWmaAsf bs of
         Nothing -> expectationFailure "Expected ASF tags"
         Just asf -> do
-          asfTitle asf `shouldSatisfy` (/= Nothing)
-          asfArtist asf `shouldSatisfy` (/= Nothing)
+          tagTitle asf `shouldSatisfy` (/= Nothing)
+          tagArtist asf `shouldSatisfy` (/= Nothing)
 
     it "parses Miles Davis - Blues For Pablo" $ do
       bs <- BS.readFile "test-files/Miles Davis - Blues For Pablo.wma"
       case parseWmaAsf bs of
         Nothing -> expectationFailure "Expected ASF tags"
         Just asf -> do
-          asfArtist asf `shouldSatisfy` (/= Nothing)
+          tagArtist asf `shouldSatisfy` (/= Nothing)
 
     it "parses Herbie Hancock - Watermelon Man" $ do
       bs <- BS.readFile "test-files/Herbie Hancock - Watermelon Man.wma"
       case parseWmaAsf bs of
         Nothing -> expectationFailure "Expected ASF tags"
         Just asf -> do
-          asfTitle asf `shouldSatisfy` (/= Nothing)
+          tagTitle asf `shouldSatisfy` (/= Nothing)
 
     it "parses all test WMA files without crashing" $ do
       let testFiles =

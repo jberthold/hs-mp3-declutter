@@ -73,35 +73,25 @@ printMusicFile verbose mf = do
 
 -- | Extract common fields from any audio format
 extractFields :: MusicFile -> (T.Text, T.Text, T.Text, T.Text, T.Text, T.Text, String)
-extractFields mf = case mfTags mf of
-  MP3Tags v1 v2 ->
-    let get2 f = v2 >>= f
-        get1 f = v1 >>= (Just . f)
-        pick f2 f1 = fromMaybe (fromMaybe "" (get1 f1)) (get2 f2)
-        pickM f2 = fromMaybe "-" (get2 f2)
-        fmtInfo = "MP3"
-                ++ (case v1 of Nothing -> ""; Just _ -> " [ID3v1]")
-                ++ (case v2 of Nothing -> ""
-                               Just t  -> " [" ++ show (v2Version t) ++ "]")
-    in ( pick v2Title v1Title
-       , pick v2Artist v1Artist
-       , pick v2Album v1Album
-       , pick v2Year v1Year
-       , pickM v2Track
-       , pickM v2Genre
-       , fmtInfo
-       )
-  OggTags mvc ->
-    let get f = fromMaybe "" (mvc >>= f)
-        getM f = fromMaybe "-" (mvc >>= f)
-    in ( get vcTitle, get vcArtist, get vcAlbum, get vcYear
-       , getM vcTrack, getM vcGenre
-       , "OGG Vorbis" ++ if mvc /= Nothing then " [Vorbis Comment]" else ""
-       )
-  WmaTags masf ->
-    let get f = fromMaybe "" (masf >>= f)
-        getM f = fromMaybe "-" (masf >>= f)
-    in ( get asfTitle, get asfArtist, get asfAlbum, get asfYear
-       , getM asfTrack, getM asfGenre
-       , "WMA" ++ if masf /= Nothing then " [ASF]" else ""
-       )
+extractFields mf =
+  let tags = mfTags mf
+      -- Pick the first non-Nothing value across all tags for each field
+      pick f = fromMaybe "" $ firstJust (map f tags)
+      pickM f = fromMaybe "-" $ firstJust (map f tags)
+      fmtInfo = case mfFormat mf of
+        FormatMP3 -> "MP3" ++ concatMap (\t -> " [" ++ show (tagSource t) ++ "]") tags
+        FormatOGG -> "OGG Vorbis" ++ if null tags then "" else " [Vorbis Comment]"
+        FormatWMA -> "WMA" ++ if null tags then "" else " [ASF]"
+  in ( pick tagTitle
+     , pick tagArtist
+     , pick tagAlbum
+     , pick tagYear
+     , pickM tagTrack
+     , pickM tagGenre
+     , fmtInfo
+     )
+
+firstJust :: [Maybe a] -> Maybe a
+firstJust [] = Nothing
+firstJust (Just x : _) = Just x
+firstJust (Nothing : xs) = firstJust xs
