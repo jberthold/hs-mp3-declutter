@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE GADTs #-}
 module Main where
 
 import Options.Applicative
@@ -73,25 +74,32 @@ printMusicFile verbose mf = do
 
 -- | Extract common fields from any audio format
 extractFields :: MusicFile -> (T.Text, T.Text, T.Text, T.Text, T.Text, T.Text, String)
-extractFields mf =
-  let tags = mfTags mf
-      -- Pick the first non-Nothing value across all tags for each field
-      pick f = fromMaybe "" $ firstJust (map f tags)
-      pickM f = fromMaybe "-" $ firstJust (map f tags)
-      fmtInfo = case mfFormat mf of
-        FormatMP3 -> "MP3" ++ concatMap (\t -> " [" ++ show (tagSource t) ++ "]") tags
-        FormatOGG -> "OGG Vorbis" ++ if null tags then "" else " [Vorbis Comment]"
-        FormatWMA -> "WMA" ++ if null tags then "" else " [ASF]"
-  in ( pick tagTitle
-     , pick tagArtist
-     , pick tagAlbum
-     , pick tagYear
-     , pickM tagTrack
-     , pickM tagGenre
-     , fmtInfo
-     )
-
-firstJust :: [Maybe a] -> Maybe a
-firstJust [] = Nothing
-firstJust (Just x : _) = Just x
-firstJust (Nothing : xs) = firstJust xs
+extractFields mf = case mfTags mf of
+  MkTags (MP3Tags v2 v1) ->
+    let pick f = fromMaybe "" $ (f =<< v2) <|> (f =<< v1)
+        pickM f = fromMaybe "-" $ (f =<< v2) <|> (f =<< v1)
+        fmtInfo = "MP3"
+                ++ maybe "" (\t -> " [" ++ show (tagSource t) ++ "]") v2
+                ++ maybe "" (\t -> " [" ++ show (tagSource t) ++ "]") v1
+    in ( pick tagTitle
+       , pick tagArtist
+       , pick tagAlbum
+       , pick tagYear
+       , pickM tagTrack
+       , pickM tagGenre
+       , fmtInfo
+       )
+  MkTags (OggTag mt) ->
+    let pick f = fromMaybe "" (f =<< mt)
+        pickM f = fromMaybe "-" (f =<< mt)
+    in ( pick tagTitle, pick tagArtist, pick tagAlbum, pick tagYear
+       , pickM tagTrack, pickM tagGenre
+       , "OGG Vorbis" ++ maybe "" (const " [Vorbis Comment]") mt
+       )
+  MkTags (WmaTag mt) ->
+    let pick f = fromMaybe "" (f =<< mt)
+        pickM f = fromMaybe "-" (f =<< mt)
+    in ( pick tagTitle, pick tagArtist, pick tagAlbum, pick tagYear
+       , pickM tagTrack, pickM tagGenre
+       , "WMA" ++ maybe "" (const " [ASF]") mt
+       )

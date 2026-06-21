@@ -89,19 +89,18 @@ readMusicFile path = do
 
   tags <- case fmt of
     FormatMP3 -> readMP3Tags fileData size
-    FormatOGG -> pure $ maybe [] (:[]) (parseOggVorbis fileData)
-    FormatWMA -> pure $ maybe [] (:[]) (parseWmaAsf fileData)
+    FormatOGG -> pure $ MkTags (OggTag (parseOggVorbis fileData))
+    FormatWMA -> pure $ MkTags (WmaTag (parseWmaAsf fileData))
 
   pure MusicFile
     { mfPath     = path
     , mfSize     = size
     , mfModified = modTime
-    , mfFormat   = fmt
     , mfTags     = tags
     }
 
 -- | Read ID3v1 and ID3v2 tags from MP3 file data
-readMP3Tags :: BS.ByteString -> Integer -> IO [AudioTag]
+readMP3Tags :: BS.ByteString -> Integer -> IO SomeTags
 readMP3Tags fileData size = do
   let headerReadSize = min (fromIntegral size) (1024 * 1024)
       headerBytes = BS.take headerReadSize fileData
@@ -109,4 +108,4 @@ readMP3Tags fileData size = do
       v1tag = if size >= fromIntegral id3v1TagSize
               then parseID3v1 (BS.drop (BS.length fileData - id3v1TagSize) fileData)
               else Nothing
-  pure $ maybe [] (:[]) v2tag ++ maybe [] (:[]) v1tag
+  pure $ MkTags (MP3Tags v2tag v1tag)

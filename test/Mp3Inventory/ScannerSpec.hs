@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE GADTs #-}
 module Mp3Inventory.ScannerSpec (spec) where
 
 import Test.Hspec
@@ -32,10 +33,11 @@ spec = describe "Scanner" $ do
 
     it "reads a music file and extracts both ID3v1 and ID3v2 tags" $ do
       mf <- readMusicFile "test-files/Christof Sänger - Over The Rainbow.mp3"
-      let tags = mfTags mf
-          sources = map tagSource tags
-      sources `shouldSatisfy` elem TagID3v2_3
-      sources `shouldSatisfy` elem TagID3v1
+      case mfTags mf of
+        MkTags (MP3Tags v2 v1) -> do
+          fmap tagSource v2 `shouldBe` Just TagID3v2_3
+          fmap tagSource v1 `shouldBe` Just TagID3v1
+        _ -> expectationFailure "Expected MP3Tags"
 
     it "file size is positive" $ do
       mf <- readMusicFile "test-files/Jim Hall - stella by starlight.mp3"
