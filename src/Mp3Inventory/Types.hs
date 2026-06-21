@@ -1,88 +1,86 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE GADTs #-}
+{-# LANGUAGE KindSignatures #-}
+{-# LANGUAGE StandaloneDeriving #-}
 module Mp3Inventory.Types
   ( MusicFile(..)
-  , AudioTags(..)
-  , ID3v1Tag(..)
-  , ID3v2Tag(..)
-  , ID3v2Version(..)
-  , VorbisComment(..)
-  , AsfTags(..)
+  , AudioTag(..)
+  , TagSource(..)
   , AudioFormat(..)
+  , FormatTags(..)
+  , SomeTags(..)
   , ScanResult(..)
-  , emptyID3v1Tag
-  , emptyID3v2Tag
+  , mfFormat
+  , emptyTag
   ) where
 
+import Data.Kind (Type)
 import Data.Text (Text)
 import Data.Time.Clock (UTCTime)
 
-data ID3v2Version = ID3v2_2 | ID3v2_3 | ID3v2_4
+-- | Identifies the origin/format of the tag data.
+data TagSource
+  = TagID3v1
+  | TagID3v2_2
+  | TagID3v2_3
+  | TagID3v2_4
+  | TagVorbisComment
+  | TagAsf
   deriving (Show, Eq, Ord)
 
-data ID3v1Tag = ID3v1Tag
-  { v1Title   :: !Text
-  , v1Artist  :: !Text
-  , v1Album   :: !Text
-  , v1Year    :: !Text
-  , v1Comment :: !Text
-  , v1Track   :: !(Maybe Int)
-  , v1Genre   :: !(Maybe Int)
-  } deriving (Show, Eq)
-
-data ID3v2Tag = ID3v2Tag
-  { v2Version :: !ID3v2Version
-  , v2Title   :: !(Maybe Text)
-  , v2Artist  :: !(Maybe Text)
-  , v2Album   :: !(Maybe Text)
-  , v2Year    :: !(Maybe Text)
-  , v2Track   :: !(Maybe Text)
-  , v2Genre   :: !(Maybe Text)
-  , v2Comment :: !(Maybe Text)
-  } deriving (Show, Eq)
-
-data VorbisComment = VorbisComment
-  { vcTitle   :: !(Maybe Text)
-  , vcArtist  :: !(Maybe Text)
-  , vcAlbum   :: !(Maybe Text)
-  , vcYear    :: !(Maybe Text)
-  , vcTrack   :: !(Maybe Text)
-  , vcGenre   :: !(Maybe Text)
-  , vcComment :: !(Maybe Text)
-  } deriving (Show, Eq)
-
-data AsfTags = AsfTags
-  { asfTitle   :: !(Maybe Text)
-  , asfArtist  :: !(Maybe Text)
-  , asfAlbum   :: !(Maybe Text)
-  , asfYear    :: !(Maybe Text)
-  , asfTrack   :: !(Maybe Text)
-  , asfGenre   :: !(Maybe Text)
-  , asfComment :: !(Maybe Text)
+-- | Uniform tag type for all audio formats.
+-- All fields are optional; the source identifies which tag format was parsed.
+data AudioTag = AudioTag
+  { tagSource  :: !TagSource
+  , tagTitle   :: !(Maybe Text)
+  , tagArtist  :: !(Maybe Text)
+  , tagAlbum   :: !(Maybe Text)
+  , tagYear    :: !(Maybe Text)
+  , tagTrack   :: !(Maybe Text)
+  , tagGenre   :: !(Maybe Text)
+  , tagComment :: !(Maybe Text)
   } deriving (Show, Eq)
 
 data AudioFormat = FormatMP3 | FormatOGG | FormatWMA
   deriving (Show, Eq, Ord)
 
-data AudioTags
-  = MP3Tags
-    { mp3V1 :: !(Maybe ID3v1Tag)
-    , mp3V2 :: !(Maybe ID3v2Tag)
-    }
-  | OggTags
-    { oggVorbis :: !(Maybe VorbisComment)
-    }
-  | WmaTags
-    { wmaAsf :: !(Maybe AsfTags)
-    }
-  deriving (Show, Eq)
+-- | GADT indexed by AudioFormat, encoding the tag structure per format.
+-- MP3 files can have both ID3v2 and ID3v1 tags; OGG and WMA have one tag each.
+data FormatTags :: AudioFormat -> Type where
+  MP3Tags :: !(Maybe AudioTag) -> !(Maybe AudioTag) -> FormatTags 'FormatMP3
+  OggTag  :: !(Maybe AudioTag) -> FormatTags 'FormatOGG
+  WmaTag  :: !(Maybe AudioTag) -> FormatTags 'FormatWMA
+
+deriving instance Show (FormatTags fmt)
+deriving instance Eq (FormatTags fmt)
+
+-- | Existential wrapper to store FormatTags of any format.
+data SomeTags where
+  MkTags :: FormatTags fmt -> SomeTags
+
+instance Show SomeTags where
+  show (MkTags t) = show t
+
+instance Eq SomeTags where
+  MkTags (MP3Tags a1 b1) == MkTags (MP3Tags a2 b2) = a1 == a2 && b1 == b2
+  MkTags (OggTag a)      == MkTags (OggTag b)       = a == b
+  MkTags (WmaTag a)      == MkTags (WmaTag b)       = a == b
+  _                      == _                        = False
 
 data MusicFile = MusicFile
   { mfPath     :: !FilePath
   , mfSize     :: !Integer
   , mfModified :: !UTCTime
-  , mfFormat   :: !AudioFormat
-  , mfTags     :: !AudioTags
+  , mfTags     :: !SomeTags
   } deriving (Show, Eq)
+
+-- | Derive the audio format from the tags constructor.
+mfFormat :: MusicFile -> AudioFormat
+mfFormat mf = case mfTags mf of
+  MkTags (MP3Tags _ _) -> FormatMP3
+  MkTags (OggTag _)    -> FormatOGG
+  MkTags (WmaTag _)    -> FormatWMA
 
 data ScanResult = ScanResult
   { srFiles    :: ![MusicFile]
@@ -91,8 +89,5 @@ data ScanResult = ScanResult
   , srScanned  :: !Int
   } deriving (Show)
 
-emptyID3v1Tag :: ID3v1Tag
-emptyID3v1Tag = ID3v1Tag "" "" "" "" "" Nothing Nothing
-
-emptyID3v2Tag :: ID3v2Tag
-emptyID3v2Tag = ID3v2Tag ID3v2_3 Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+emptyTag :: TagSource -> AudioTag
+emptyTag src = AudioTag src Nothing Nothing Nothing Nothing Nothing Nothing Nothing

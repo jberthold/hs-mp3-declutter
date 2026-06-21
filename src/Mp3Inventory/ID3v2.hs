@@ -16,13 +16,13 @@ import Mp3Inventory.Types
 
 -- | Parse an ID3v2 tag from the beginning of a ByteString.
 -- Returns Nothing if no valid ID3v2 header is found.
-parseID3v2 :: BS.ByteString -> Maybe ID3v2Tag
+parseID3v2 :: BS.ByteString -> Maybe AudioTag
 parseID3v2 bs =
   case runGetOrFail getID3v2Tag (BL.fromStrict bs) of
     Left _          -> Nothing
     Right (_, _, t) -> Just t
 
-getID3v2Tag :: Get ID3v2Tag
+getID3v2Tag :: Get AudioTag
 getID3v2Tag = do
   -- Header: "ID3" + version(2) + flags(1) + size(4) = 10 bytes
   magic <- getByteString 3
@@ -35,10 +35,10 @@ getID3v2Tag = do
       tagSize <- getSyncsafeInt
 
       let ver = case majorVer of
-            2 -> ID3v2_2
-            3 -> ID3v2_3
-            4 -> ID3v2_4
-            _ -> ID3v2_3 -- best effort
+            2 -> TagID3v2_2
+            3 -> TagID3v2_3
+            4 -> TagID3v2_4
+            _ -> TagID3v2_3 -- best effort
 
       -- Skip extended header if present
       let hasExtHeader = testBit flagsByte 6
@@ -57,15 +57,15 @@ getID3v2Tag = do
                            (x:_) -> Just x
                            []    -> Nothing
 
-      pure ID3v2Tag
-        { v2Version = ver
-        , v2Title   = lookup' ["TIT2", "TT2"]
-        , v2Artist  = lookup' ["TPE1", "TP1"]
-        , v2Album   = lookup' ["TALB", "TAL"]
-        , v2Year    = lookup' ["TYER", "TDRC", "TYE"]
-        , v2Track   = lookup' ["TRCK", "TRK"]
-        , v2Genre   = lookup' ["TCON", "TCO"]
-        , v2Comment = lookup' ["COMM", "COM"]
+      pure AudioTag
+        { tagSource  = ver
+        , tagTitle   = lookup' ["TIT2", "TT2"]
+        , tagArtist  = lookup' ["TPE1", "TP1"]
+        , tagAlbum   = lookup' ["TALB", "TAL"]
+        , tagYear    = lookup' ["TYER", "TDRC", "TYE"]
+        , tagTrack   = lookup' ["TRCK", "TRK"]
+        , tagGenre   = lookup' ["TCON", "TCO"]
+        , tagComment = lookup' ["COMM", "COM"]
         }
 
 -- | Read a 4-byte synchsafe integer (7 bits per byte).

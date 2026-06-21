@@ -29,7 +29,7 @@ extContentDescGuid = BS.pack
    0x97, 0xF0, 0x00, 0xA0, 0xC9, 0x5E, 0xA8, 0x50]
 
 -- | Parse ASF metadata from a WMA file.
-parseWmaAsf :: BS.ByteString -> Maybe AsfTags
+parseWmaAsf :: BS.ByteString -> Maybe AudioTag
 parseWmaAsf bs
   | BS.length bs < 30 = Nothing
   | BS.take 16 bs /= asfHeaderGuid = Nothing
@@ -54,7 +54,7 @@ data ParseState = ParseState
 emptyState :: ParseState
 emptyState = ParseState Nothing Nothing
 
-getAsfTags :: Get AsfTags
+getAsfTags :: Get AudioTag
 getAsfTags = do
   _guid <- getByteString 16
   _headerSize <- getWord64le
@@ -64,24 +64,25 @@ getAsfTags = do
   state <- parseChildren (fromIntegral childCount) emptyState
   pure (buildTags state)
 
-buildTags :: ParseState -> AsfTags
+buildTags :: ParseState -> AudioTag
 buildTags ps =
   let cd  = psContentDesc ps
       ext = psExtContentDesc ps
       lookupExt key = ext >>= Prelude.lookup (T.toLower key)
                         . map (\(k,v) -> (T.toLower k, v))
       alt a b = case a of Just x -> Just x; Nothing -> b
-  in AsfTags
-    { asfTitle   = lookupExt "wm/title"
+  in AudioTag
+    { tagSource  = TagAsf
+    , tagTitle   = lookupExt "wm/title"
                    `alt` (cd >>= cdTitle)
-    , asfArtist  = lookupExt "wm/albumartist"
+    , tagArtist  = lookupExt "wm/albumartist"
                    `alt` (cd >>= cdAuthor)
-    , asfAlbum   = lookupExt "wm/albumtitle"
-    , asfYear    = lookupExt "wm/year"
-    , asfTrack   = lookupExt "wm/tracknumber"
+    , tagAlbum   = lookupExt "wm/albumtitle"
+    , tagYear    = lookupExt "wm/year"
+    , tagTrack   = lookupExt "wm/tracknumber"
                    `alt` lookupExt "wm/track"
-    , asfGenre   = lookupExt "wm/genre"
-    , asfComment = cd >>= cdDescription
+    , tagGenre   = lookupExt "wm/genre"
+    , tagComment = cd >>= cdDescription
     }
 
 parseChildren :: Int -> ParseState -> Get ParseState

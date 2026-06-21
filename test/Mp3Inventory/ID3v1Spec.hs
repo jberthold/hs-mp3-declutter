@@ -22,24 +22,24 @@ spec = describe "ID3v1 Parser" $ do
       case parseID3v1 tag of
         Nothing -> expectationFailure "Expected a parsed tag"
         Just t  -> do
-          v1Title t `shouldBe` "Test Title"
-          v1Artist t `shouldBe` "Test Artist"
-          v1Album t `shouldBe` "Test Album"
-          v1Year t `shouldBe` "2024"
+          tagTitle t `shouldBe` Just "Test Title"
+          tagArtist t `shouldBe` Just "Test Artist"
+          tagAlbum t `shouldBe` Just "Test Album"
+          tagYear t `shouldBe` Just "2024"
 
     it "parses ID3v1.1 track number" $ do
       let tag = buildV1_1Tag "Song" "Artist" "Album" "2020" "" 7 8
       case parseID3v1 tag of
         Nothing -> expectationFailure "Expected a parsed tag"
         Just t  -> do
-          v1Track t `shouldBe` Just 7
-          v1Genre t `shouldBe` Just 8
+          tagTrack t `shouldBe` Just "7"
+          tagGenre t `shouldBe` Just "8"
 
     it "treats genre 255 as Nothing" $ do
       let tag = buildV1Tag "T" "A" "Al" "2000" "" 0 255
       case parseID3v1 tag of
         Nothing -> expectationFailure "Expected a parsed tag"
-        Just t  -> v1Genre t `shouldBe` Nothing
+        Just t  -> tagGenre t `shouldBe` Nothing
 
     it "parses real MP3 file ID3v1 tag" $ do
       bs <- BS.readFile "test-files/Christof Sänger - Over The Rainbow.mp3"
@@ -47,9 +47,9 @@ spec = describe "ID3v1 Parser" $ do
       case parseID3v1 tail128 of
         Nothing -> expectationFailure "Expected ID3v1 tag"
         Just t  -> do
-          v1Title t `shouldBe` "Over The Rainbow"
-          v1Album t `shouldBe` "Reflections on Art Tatum"
-          v1Year t `shouldBe` "2006"
+          tagTitle t `shouldBe` Just "Over The Rainbow"
+          tagAlbum t `shouldBe` Just "Reflections on Art Tatum"
+          tagYear t `shouldBe` Just "2006"
 
     it "parses Stan Getz file ID3v1 tag" $ do
       bs <- BS.readFile "test-files/Stan Getz & Chet Baker - Stella By Starlight.mp3"
@@ -57,9 +57,9 @@ spec = describe "ID3v1 Parser" $ do
       case parseID3v1 tail128 of
         Nothing -> expectationFailure "Expected ID3v1 tag"
         Just t  -> do
-          v1Title t `shouldBe` "Stella by Starlight"
-          v1Artist t `shouldBe` "Chet Baker & Stan Getz"
-          v1Year t `shouldBe` "2000"
+          tagTitle t `shouldBe` Just "Stella by Starlight"
+          tagArtist t `shouldBe` Just "Chet Baker & Stan Getz"
+          tagYear t `shouldBe` Just "2000"
 
 -- Helper to build an ID3v1 tag (without v1.1 track)
 buildV1Tag :: BS.ByteString -> BS.ByteString -> BS.ByteString
